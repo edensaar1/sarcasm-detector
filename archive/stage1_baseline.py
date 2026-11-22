@@ -14,20 +14,41 @@ from sklearn.metrics import (
     recall_score,
     confusion_matrix,
 )
+# from archive.prepare_data import DATA_DIR
+from data_preparation import DATA_DIR
+from data_preparation import *
 
-SPLIT_DIR = Path(__file__).resolve().parent / "data" / "splits"
+DATA_DIR = Path(__file__).resolve().parent / "data"
+SOURCE = DATA_DIR.parent / "Sarcasm_Headlines_Dataset_v2.json"
+SPLIT_DIR = DATA_DIR / "splits"
 
 
-def load_split(name):
-    """Return the headlines and labels from one prepared split."""
-    headlines = []
-    labels = []
-    with (SPLIT_DIR / f"{name}.jsonl").open(encoding="utf-8") as source:
-        for line in source:
-            row = json.loads(line)
-            headlines.append(row["headline"])
-            labels.append(row["is_sarcastic"])
-    return headlines, labels
+
+# SPLIT_DIR = Path(__file__).resolve().parent / "data" / "splits"
+
+
+# def load_split(name):
+#     """Return the headlines and labels from one prepared split."""
+#     headlines = []
+#     labels = []
+#     with (SPLIT_DIR / f"{name}.jsonl").open(encoding="utf-8") as source:
+#         for line in source:
+#             row = json.loads(line)
+#             headlines.append(row["headline"])
+#             labels.append(row["is_sarcastic"])
+#     return headlines, labels
+
+def prepare_data()-> pd.DataFrame:
+    df=load_data(SOURCE, columns_to_drop=["article_link"])
+    data_stats = get_data_statistics(df, "is_sarcastic")
+    print_statistics(data_stats, "Initial data statistics:")
+    df,num_of_duplicates,missing_values,duplicates=clean_data(df, duplicate_subset=["headline"], missing_values_subset=["headline", "is_sarcastic"])
+    new_data_stats = get_data_statistics(df, "is_sarcastic")
+    print_statistics(new_data_stats, "After removing duplicates:")
+    save_data(df, DATA_DIR / "cleaned_data.jsonl")
+    return df
+
+
 
 
 def print_word_rankings(vectorizer, model, train_counts):
@@ -159,8 +180,42 @@ def plot_learning_curve(train_headlines, train_labels, validation_headlines, val
 
 
 def main():
-    train_headlines, train_labels = load_split("train")
-    validation_headlines, validation_labels = load_split("validation")
+    # train_headlines, train_labels = load_split("train")
+    # validation_headlines, validation_labels = load_split("validation")
+    # DATA_DIR = Path(__file__).resolve().parent / "data"
+    # SOURCE = DATA_DIR.parent / "Sarcasm_Headlines_Dataset_v2.json"
+    # SPLIT_DIR = DATA_DIR / "splits"
+
+    # df=load_data(SOURCE, columns_to_drop=["article_link"])
+
+    # data_stats = get_data_statistics(df)
+    # for key, value in data_stats.items():
+    #     print(f"{key}: {value}")
+
+    # df,duplicates=remove_duplicates(df, subset=["headline"])
+    # # df,missing_values=remove_missing_values(df, subset=["headline", "label"])
+
+    # print("After removing duplicates and missing values:")
+    # new_data_stats = get_data_statistics(df)
+    # for key, value in new_data_stats.items():
+    #     print(f"{key}: {value}")
+
+    # save_data(df, DATA_DIR / "cleaned_data.jsonl")
+    df=prepare_data()
+    train_df, validation_df, test_df = split_data(df,"is_sarcastic",test_size=0.1,validation_size=0.1,random_state=42)
+
+    split_stats = get_split_statistics(train_df, validation_df, test_df, "is_sarcastic")
+    print_statistics(split_stats, "Split statistics:")
+  
+    
+    
+    save_data(train_df, DATA_DIR / "splits" / "train.jsonl")
+    save_data(validation_df, DATA_DIR / "splits" / "validation.jsonl")
+    save_data(test_df, DATA_DIR / "splits" / "test.jsonl")
+
+    train_headlines, train_labels = train_df["headline"].tolist(), train_df["is_sarcastic"].tolist()
+    validation_headlines, validation_labels = validation_df["headline"].tolist(), validation_df["is_sarcastic"].tolist()
+    test_headlines, test_labels = test_df["headline"].tolist(), test_df["is_sarcastic"].tolist()   
 
     vectorizer = CountVectorizer()
     train_counts = vectorizer.fit_transform(train_headlines)
