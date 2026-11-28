@@ -14,41 +14,20 @@ from sklearn.metrics import (
     recall_score,
     confusion_matrix,
 )
-# from archive.prepare_data import DATA_DIR
-from data_preparation import DATA_DIR
-from data_preparation import *
 
-DATA_DIR = Path(__file__).resolve().parent / "data"
-SOURCE = DATA_DIR.parent / "Sarcasm_Headlines_Dataset_v2.json"
-SPLIT_DIR = DATA_DIR / "splits"
+SPLIT_DIR = Path(__file__).resolve().parent / "data" / "splits"
 
 
-
-# SPLIT_DIR = Path(__file__).resolve().parent / "data" / "splits"
-
-
-# def load_split(name):
-#     """Return the headlines and labels from one prepared split."""
-#     headlines = []
-#     labels = []
-#     with (SPLIT_DIR / f"{name}.jsonl").open(encoding="utf-8") as source:
-#         for line in source:
-#             row = json.loads(line)
-#             headlines.append(row["headline"])
-#             labels.append(row["is_sarcastic"])
-#     return headlines, labels
-
-def prepare_data()-> pd.DataFrame:
-    df=load_data(SOURCE, columns_to_drop=["article_link"])
-    data_stats = get_data_statistics(df, "is_sarcastic")
-    print_statistics(data_stats, "Initial data statistics:")
-    df,num_of_duplicates,missing_values,duplicates=clean_data(df, duplicate_subset=["headline"], missing_values_subset=["headline", "is_sarcastic"])
-    new_data_stats = get_data_statistics(df, "is_sarcastic")
-    print_statistics(new_data_stats, "After removing duplicates:")
-    save_data(df, DATA_DIR / "cleaned_data.jsonl")
-    return df
-
-
+def load_split(name):
+    """Return the headlines and labels from one prepared split."""
+    headlines = []
+    labels = []
+    with (SPLIT_DIR / f"{name}.jsonl").open(encoding="utf-8") as source:
+        for line in source:
+            row = json.loads(line)
+            headlines.append(row["headline"])
+            labels.append(row["is_sarcastic"])
+    return headlines, labels
 
 
 def print_word_rankings(vectorizer, model, train_counts):
@@ -65,6 +44,10 @@ def print_word_rankings(vectorizer, model, train_counts):
     scores = scores[eligible]
     document_frequencies = document_frequencies[eligible]
 
+    ranked_words = []
+    ranked_scores = []
+    
+
     for title, order in (
         ("Most associated with sarcasm", (-scores).argsort(kind="stable")),
         ("Most associated with non-sarcasm", scores.argsort(kind="stable")),
@@ -76,6 +59,115 @@ def print_word_rankings(vectorizer, model, train_counts):
                 f"{words[index]:<20} {scores[index]:>+10.4f} "
                 f"{document_frequencies[index]:>18,}"
             )
+            ranked_words.append(words[index])
+            ranked_scores.append(scores[index])
+    return ranked_words, ranked_scores
+                
+def plot_word_rankings(words, scores):
+    """Plot the most distinctive words for each class."""
+
+    ranked = sorted(
+        zip(words, scores),
+        key=lambda item: item[1],
+        reverse=True
+    )
+
+    words, scores = zip(*ranked)
+
+    colors = [
+        "#2D8068" if score > 0 else "#4C78A8"
+        for score in scores
+    ]
+
+    fig, ax = plt.subplots(figsize=(10, 12))
+
+    positions = range(len(words))
+
+    bars = ax.barh(
+        positions, scores, color=colors, height=0.75
+    )
+
+    ax.invert_yaxis()
+
+    # Remove the original Y-axis labels
+    ax.set_yticks([])
+
+    # Zero reference line
+    ax.axvline(0, color="gray", linewidth=1)
+
+    # Symmetric x-axis
+    limit = max(abs(score) for score in scores) or 1
+    ax.set_xlim(-limit * 1.2, limit * 1.2)
+
+    # Place words next to the zero line
+    offset = limit * 0.025
+
+    for i, (word, score) in enumerate(zip(words, scores)):
+        ax.text(
+            -offset if score > 0 else offset,
+            i,
+            word,
+            ha="right" if score > 0 else "left",
+            va="center",
+            fontsize=10
+        )
+
+    # Display scores at the ends of the bars
+    ax.bar_label(
+        bars,
+        labels=[f"{score:+.2f}" for score in scores],
+        padding=4,
+        fontsize=9
+    )
+
+    ax.set_title("Most Distinctive Words by Class")
+    ax.set_xlabel("Log-Likelihood Ratio", labelpad=25)
+
+    ax.grid(axis="x", alpha=0.2)
+    ax.set_axisbelow(True)
+
+    # Separate the two groups
+    positive_count = sum(score > 0 for score in scores)
+
+    if 0 < positive_count < len(scores):
+        ax.axhline(
+            positive_count - 0.5,
+            color="gray",
+            linestyle="--",
+            linewidth=0.8,
+            alpha=0.5
+        )
+
+    # Class labels
+    ax.text(
+        0.25, -0.04, "Non-Sarcastic",
+        transform=ax.transAxes,
+        ha="center",
+        color="#4C78A8"
+    )
+
+    ax.text(
+        0.75, -0.04, "Sarcastic",
+        transform=ax.transAxes,
+        ha="center",
+        color="#2D8068"
+    )
+
+    # Remove unnecessary borders
+    ax.spines[["top", "right", "left"]].set_visible(False)
+
+    fig.tight_layout()
+
+    results_dir = Path(__file__).resolve().parent / "results"
+    results_dir.mkdir(exist_ok=True)
+
+    fig.savefig(
+        results_dir / "stage1_word_rankings.png",
+        dpi=150,
+        bbox_inches="tight"
+    )
+
+    plt.show()
 
 def predict_with_threshold(probabilities, threshold):
     """
@@ -180,42 +272,8 @@ def plot_learning_curve(train_headlines, train_labels, validation_headlines, val
 
 
 def main():
-    # train_headlines, train_labels = load_split("train")
-    # validation_headlines, validation_labels = load_split("validation")
-    # DATA_DIR = Path(__file__).resolve().parent / "data"
-    # SOURCE = DATA_DIR.parent / "Sarcasm_Headlines_Dataset_v2.json"
-    # SPLIT_DIR = DATA_DIR / "splits"
-
-    # df=load_data(SOURCE, columns_to_drop=["article_link"])
-
-    # data_stats = get_data_statistics(df)
-    # for key, value in data_stats.items():
-    #     print(f"{key}: {value}")
-
-    # df,duplicates=remove_duplicates(df, subset=["headline"])
-    # # df,missing_values=remove_missing_values(df, subset=["headline", "label"])
-
-    # print("After removing duplicates and missing values:")
-    # new_data_stats = get_data_statistics(df)
-    # for key, value in new_data_stats.items():
-    #     print(f"{key}: {value}")
-
-    # save_data(df, DATA_DIR / "cleaned_data.jsonl")
-    df=prepare_data()
-    train_df, validation_df, test_df = split_data(df,"is_sarcastic",test_size=0.1,validation_size=0.1,random_state=42)
-
-    split_stats = get_split_statistics(train_df, validation_df, test_df, "is_sarcastic")
-    print_statistics(split_stats, "Split statistics:")
-  
-    
-    
-    save_data(train_df, DATA_DIR / "splits" / "train.jsonl")
-    save_data(validation_df, DATA_DIR / "splits" / "validation.jsonl")
-    save_data(test_df, DATA_DIR / "splits" / "test.jsonl")
-
-    train_headlines, train_labels = train_df["headline"].tolist(), train_df["is_sarcastic"].tolist()
-    validation_headlines, validation_labels = validation_df["headline"].tolist(), validation_df["is_sarcastic"].tolist()
-    test_headlines, test_labels = test_df["headline"].tolist(), test_df["is_sarcastic"].tolist()   
+    train_headlines, train_labels = load_split("train")
+    validation_headlines, validation_labels = load_split("validation")
 
     vectorizer = CountVectorizer()
     train_counts = vectorizer.fit_transform(train_headlines)
@@ -228,7 +286,9 @@ def main():
 
     print(f"Training vocabulary: {len(vectorizer.vocabulary_):,} words")
     print(f"Validation accuracy: {accuracy_score(validation_labels, predictions):.2%}")
-    print_word_rankings(vectorizer, model, train_counts)
+    ranked_words,ranked_scores=print_word_rankings(vectorizer, model, train_counts)
+    plot_word_rankings(ranked_words, ranked_scores)
+
 
     probabilities = model.predict_proba(validation_counts)[:, 1]
     best_threshold = find_best_threshold(validation_labels, probabilities)

@@ -4,9 +4,7 @@ import pandas as pd
 from pathlib import Path
 from sklearn.model_selection import train_test_split
 
-DATA_DIR = Path(__file__).resolve().parent / "data"
-SOURCE = DATA_DIR.parent / "Sarcasm_Headlines_Dataset_v2.json"
-SPLIT_DIR = DATA_DIR / "splits"
+
 
 
 def load_data(
@@ -34,7 +32,6 @@ def save_data(
         lines=True,
         force_ascii=False
     )
-
 
 def remove_duplicates(df: pd.DataFrame, subset: list[str] | None = None) :
     num_of_duplicates = df.duplicated(subset=subset).sum() if subset else df.duplicated().sum()
@@ -87,7 +84,6 @@ def get_data_statistics(df: pd.DataFrame,label_column: str | None = None) -> dic
         stats["class_balances"] = {k: f"{v:.2%}" for k, v in df[label_column].value_counts(normalize=True).to_dict().items()}
     return stats
 
-
 def get_split_statistics(train_df: pd.DataFrame,validation_df: pd.DataFrame,test_df: pd.DataFrame,
     label_column: str | None = None) -> dict:
     splits = {
@@ -117,3 +113,4 @@ def print_statistics(stats: dict, title: str = None) -> None:
 
     for key, value in stats.items():
         print(f"{key}: {value}")
+    print("--------------------------------")
