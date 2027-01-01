@@ -3,7 +3,6 @@
 import json
 from math import inf, nextafter
 from pathlib import Path
-import numpy as np
 
 from matplotlib import pyplot as plt
 from sklearn.feature_extraction.text import CountVectorizer
@@ -196,13 +195,10 @@ def calculate_total_cost(y_true, y_pred):
     """
     tot_cost = 0
     for true, pred in zip(y_true, y_pred):
-        # False Negative 
         if true and not pred:
             tot_cost += 1
-        # False Positive
         elif not true and pred:
             tot_cost += 3
-        # Correct prediction
         else:
             continue
     return tot_cost
@@ -221,14 +217,7 @@ def evaluate_threshold(y_true, probabilities, threshold):
         f"{threshold:<24.17g} {accuracy:>9.2%} {precision:>9.2%} "
         f"{recall:>9.2%} {matrix:>26} {tot_cost:>10}"
     )
-    return {
-        "threshold": threshold,
-        "accuracy": accuracy,
-        "precision": precision,
-        "recall": recall,
-        "confusion_matrix": cm.tolist(),
-        "total_cost": tot_cost
-    }
+
 
 def find_best_threshold(y_true, probabilities):
     """Find the highest decision boundary with the lowest validation cost."""
@@ -243,124 +232,10 @@ def find_best_threshold(y_true, probabilities):
         ),
     )
 
-def plot_misclassification_costs(results, C_fp=3, C_fn=1):
-    rules = list(results.keys())
 
-    thresholds = [
-        results[rule]["threshold"]
-        for rule in rules
-    ]
-
-    # Extract the number of false positives and false negatives
-    fp_counts = np.array([
-        results[rule]["confusion_matrix"][0][1]
-        for rule in rules
-    ])
-
-    fn_counts = np.array([
-        results[rule]["confusion_matrix"][1][0]
-        for rule in rules
-    ])
-
-    # Calculate misclassification costs
-    fp_costs = C_fp * fp_counts
-    fn_costs = C_fn * fn_counts
-    total_costs = fp_costs + fn_costs
-
-    x = np.arange(len(rules))
-
-    fig, ax = plt.subplots(figsize=(7, 5))
-
-    # False positive costs
-    fp_bars = ax.bar(
-        x,
-        fp_costs,
-        width=0.55,
-        color="#426B9A",
-        label="False Positive Cost"
-    )
-
-    # False negative costs
-    fn_bars = ax.bar(
-        x,
-        fn_costs,
-        bottom=fp_costs,
-        width=0.55,
-        color="#D9A05B",
-        label="False Negative Cost"
-    )
-
-    # Display FP count, cost per error, and resulting cost
-    ax.bar_label(
-        fp_bars,
-        labels=[
-            f"{fp} FP × {C_fp}\n= {cost}"
-            for fp, cost in zip(fp_counts, fp_costs)
-        ],
-        label_type="center",
-        color="white",
-        fontsize=10
-    )
-
-    # Display FN count, cost per error, and resulting cost
-    ax.bar_label(
-        fn_bars,
-        labels=[
-            f"{fn} FN × {C_fn}\n= {cost}"
-            for fn, cost in zip(fn_counts, fn_costs)
-        ],
-        label_type="center",
-        color="#222222",
-        fontsize=10
-    )
-
-    # Display total cost above each bar
-    ax.bar_label(
-        fn_bars,
-        labels=[str(cost) for cost in total_costs],
-        label_type="edge",
-        padding=5,
-        fontsize=11,
-        fontweight="bold"
-    )
-
-    # Configure x-axis labels
-    ax.set_xticks(x)
-    ax.set_xticklabels([
-    f"{rule}\n({str(f'{threshold:.5f}').rstrip('0').rstrip('.')})"
-    for rule, threshold in zip(rules, thresholds)
-    ])
-
-    ax.set_xlabel("Decision Threshold")
-    ax.set_ylabel("Total Misclassification Cost")
-    ax.set_title("Misclassification Cost by Decision Threshold")
-
-    ax.set_ylim(0, max(total_costs) * 1.2)
-
-    ax.grid(axis="y", linestyle="--", alpha=0.25)
-    ax.set_axisbelow(True)
-
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-
-    ax.legend(loc="upper right")
-
-    fig.tight_layout()
-
-    # Save the plot
-    results_dir = Path(__file__).resolve().parent / "results"
-    results_dir.mkdir(exist_ok=True)
-
-    fig.savefig(
-        results_dir / "stage1_threshold_cost_comparison.png",
-        dpi=150,
-        bbox_inches="tight"
-    )
-
-    plt.show()
-
-def create_training_subsets(train_headlines, train_labels, training_sizes):
-    """Create smaller training subsets for learning curve analysis."""
+def plot_learning_curve(train_headlines, train_labels, validation_headlines, validation_labels):
+    """Measure validation accuracy as the number of training headlines grows."""
+    training_sizes = [500, 1_000, 2_000, 5_000, len(train_headlines)]
     subsets = [(train_headlines, train_labels)]
     headlines, labels = subsets[0]
     # Draw each smaller subset from the previous one, preserving class proportions.
@@ -368,44 +243,25 @@ def create_training_subsets(train_headlines, train_labels, training_sizes):
         headlines, _, labels, _ = train_test_split(
             headlines, labels, train_size=size, stratify=labels, random_state=42)
         subsets.append((headlines, labels))
-    return list(reversed(subsets))
 
-def compute_learning_curve(subsets, validation_headlines, validation_labels):
-    """Calculate validation accuracy for each training subset."""
+    print("\nLearning curve")
+    print(f"{'Training size':>14} {'Validation accuracy':>20}")
     accuracies = []
-    for headlines, labels in subsets:
+    for size, (headlines, labels) in zip(training_sizes, reversed(subsets)):
         vectorizer = CountVectorizer()
         train_counts = vectorizer.fit_transform(headlines)
         validation_counts = vectorizer.transform(validation_headlines)
         model = MultinomialNB(alpha=1.0, fit_prior=False)
         model.fit(train_counts, labels)
-        predictions = model.predict(validation_counts)
-        accuracy = accuracy_score(validation_labels, predictions)
-        accuracies.append(accuracy)
-
-    return accuracies 
-
-def print_learning_curve(training_sizes, accuracies):
-    """Print validation accuracy for each training size."""
-    print("\nLearning curve")
-    print(f"{'Training size':>14} {'Validation accuracy':>20}")
-
-    for size, accuracy in zip(training_sizes, accuracies):
+        accuracy = accuracy_score(validation_labels, model.predict(validation_counts))
+        accuracies.append(accuracy * 100)
         print(f"{size:>14,} {accuracy:>20.2%}")
 
-def plot_learning_curve(training_sizes, accuracies):
-    """Plot validation accuracy for each training size."""
-    fig, ax = plt.subplots(figsize=(10, 6))
-    ax.plot(training_sizes, [accuracy * 100 for accuracy in accuracies], marker="o")
-    ax.margins(y=0.15)
+    fig, ax = plt.subplots()
+    ax.plot(training_sizes, accuracies, marker="o")
     ax.set_title("Stage 1 Learning Curve")
     ax.set_xlabel("Number of training headlines")
     ax.set_ylabel("Validation accuracy (%)")
-
-    # Display every training size on the x-axis.
-    ax.set_xticks(training_sizes)
-    ax.set_xticklabels([f"{size:,}" for size in training_sizes],rotation=45, ha="right")
-
     ax.grid(alpha=0.3)
     fig.tight_layout()
 
@@ -413,7 +269,6 @@ def plot_learning_curve(training_sizes, accuracies):
     results_dir.mkdir(exist_ok=True)
     fig.savefig(results_dir / "stage1_learning_curve.png", dpi=150)
     plt.show()
-
 
 
 def main():
@@ -434,7 +289,7 @@ def main():
     ranked_words,ranked_scores=print_word_rankings(vectorizer, model, train_counts)
     plot_word_rankings(ranked_words, ranked_scores)
 
-    # Probabilities= P(sarcastic | headline) for each validation headline
+
     probabilities = model.predict_proba(validation_counts)[:, 1]
     best_threshold = find_best_threshold(validation_labels, probabilities)
 
@@ -443,27 +298,15 @@ def main():
     print(
         f"{'Rule':<14} {'Threshold':<24} {'Accuracy':>9} {'Precision':>9} "
         f"{'Recall':>9} {'Confusion matrix':>26} {'Total cost':>10}")
-    results = {}
     for name, threshold in (
         ("Default", 0.50),
-        ("Theoretical", 0.75), # Theoretical=C_fp\(C_fp+C_fn)=0.75
+        ("Theoretical", 0.75),
         ("Empirical", best_threshold),
     ):
         print(f"{name:<14} ", end="")
-        result = evaluate_threshold(validation_labels, probabilities, threshold)
-        results[name] = result
+        evaluate_threshold(validation_labels, probabilities, threshold)
 
-    plot_misclassification_costs(results,C_fp=3,C_fn=1)
-
-    ###########################
-    # Learning curve analysis
-    ###########################
-    training_sizes = [500,1_000,2_000,5_000,10_000,15_000,20_000,len(train_headlines)]
-    subsets = create_training_subsets(train_headlines,train_labels,training_sizes)
-    accuracies = compute_learning_curve(subsets,validation_headlines,validation_labels)
-
-    print_learning_curve(training_sizes, accuracies)
-    plot_learning_curve(training_sizes, accuracies)
+    plot_learning_curve(train_headlines, train_labels, validation_headlines, validation_labels)
 
 
 if __name__ == "__main__":
