@@ -344,7 +344,9 @@ This is exactly the decision rule with unequal misclassification costs.
 Statistic & Before removal & After removal \\
 \midrule\noalign{}
 \endhead
-\bottomrule\noalign{}
+\bottomrule\noalign{\vskip 8pt}
+\caption{Dataset statistics before and after removing duplicate headlines.}
+\label{tab:data-statistics}
 \endlastfoot
 Number of samples & 28,619 & 28,503 \\
 Non-sarcastic samples & 14,985 & 14,951 \\
@@ -379,12 +381,43 @@ The model achieved \textbf{85.12\% validation accuracy}.
 
 The words are ranked by the log-likelihood ratio \(\log P(w\mid S)-\log P(w\mid N)\).
 
-\begin{figure}[H]
+% \begin{figure}[H]
+% \centering
+% \includegraphics[width=0.65\linewidth]{images/stage1-distinctive-words.png}
+% \caption{The 15 most distinctive words for each class, ranked by their
+% log-likelihood ratio.}
+% \end{figure}
+
+\begin{table}[H]
 \centering
-\includegraphics[width=0.65\linewidth]{images/stage1-distinctive-words.png}
-\caption{The 15 most distinctive words for each class, ranked by their
-log-likelihood ratio.}
-\end{figure}
+\begin{tabular}{@{}lrr@{\hspace{2em}}lrr@{}}
+\toprule
+\multicolumn{3}{@{}c@{\hspace{2em}}}{Sarcastic} & \multicolumn{3}{c@{}}{Non-sarcastic} \\
+\cmidrule(r{2em}){1-3} \cmidrule{4-6}
+Word & Log ratio & Headlines & Word & Log ratio & Headlines \\
+\midrule
+fucking   & $4.44$ & 81  & huffpost    & $-3.90$ & 49  \\
+shit      & $4.24$ & 67  & trans       & $-3.77$ & 43  \\
+clearly   & $3.99$ & 52  & jenner      & $-3.72$ & 39  \\
+fuck      & $3.97$ & 48  & kardashian  & $-3.57$ & 35  \\
+area      & $3.92$ & 402 & colbert     & $-3.54$ & 34  \\
+coworker  & $3.85$ & 45  & lgbtq       & $-3.38$ & 29  \\
+onion     & $3.75$ & 41  & 2015        & $-3.16$ & 48  \\
+realizes  & $3.57$ & 34  & noah        & $-3.16$ & 23  \\
+wondering & $3.54$ & 33  & queer       & $-3.16$ & 46  \\
+kavanaugh & $3.51$ & 32  & trevor      & $-3.16$ & 23  \\
+unable    & $3.51$ & 32  & hawaii      & $-3.12$ & 22  \\
+archives  & $3.35$ & 27  & donald      & $-3.11$ & 378 \\
+currently & $3.35$ & 27  & lgbt        & $-3.07$ & 44  \\
+allows    & $3.31$ & 26  & corden      & $-3.03$ & 20  \\
+asshole   & $3.27$ & 24  & transgender & $-2.95$ & 39  \\
+\bottomrule
+\end{tabular}
+\caption{The 15 most distinctive words for each class, ranked by log-likelihood ratio. Headlines is the number of training headlines containing the word. Only words found in at least 20 training headlines are included.}
+\label{tab:distinctive-words}
+\end{table}
+
+
 
 \hypertarget{interpretation}{%
 \subsection{Interpretation}\label{interpretation}}
@@ -395,7 +428,7 @@ All the sarcastic headlines come from The Onion, a satirical news website, and a
 
 Words such as \emphasis{jenner}, \emphasis{kardashian}, \emphasis{corden}, \emphasis{noah}, and \emphasis{trevor} are related to celebrities and entertainment, which are common topics covered by HuffPost. The same applies to words such as \emphasis{trans}, \emphasis{lgbtq}, \emphasis{lgbt}, \emphasis{queer}, and \emphasis{transgender}, which are related to the website\textquotesingle s coverage of social issues and identity.
 
-Similarly, words such as \emphasis{area}, \emphasis{neighborhood}, and \emphasis{coworkers} are not necessarily sarcastic. Their association with the sarcastic class may come from The Onion\textquotesingle s tendency to write satirical stories about ordinary situations and everyday life.
+Similarly, words such as \emphasis{area}, \emphasis{coworker}, and \emphasis{realizes} are not necessarily sarcastic. Their association with the sarcastic class may come from The Onion\textquotesingle s tendency to write satirical stories about ordinary situations and everyday life.
 
 The words \emphasis{fucking}, \emphasis{fuck}, and \emphasis{shit} may indicate a more informal and less restrained writing style. Another interesting observation is that the words \emphasis{onion} and \emphasis{huffpost} are among the most distinctive words of their respective classes. If these words refer to the websites themselves, it suggests that the model may have learned to recognize which website a headline comes from.
 
@@ -437,12 +470,14 @@ The empirical threshold is found by testing different thresholds on the validati
 Metric & Default & Theoretical & Empirical \\
 \midrule\noalign{}
 \endhead
-\bottomrule\noalign{}
+\bottomrule\noalign{\vskip 8pt}
+\caption{Validation accuracy, precision, recall, and total cost for each decision threshold.}
+\label{tab:threshold-comparison}
 \endlastfoot
-Threshold & 0.5 & 0.75 & 0.8307 \\
-Validation accuracy & 85.12\% & 83.09\% & 81.33\% \\
-Precision & 85.13\% & 91.22\% & 93.27\% \\
-Recall & 83.25\% & 71.29\% & 65.46\% \\
+Threshold & 0.5 & 0.75 & 0.8307 \\*
+Validation accuracy & 85.12\% & 83.09\% & 81.33\% \\*
+Precision & 85.13\% & 91.22\% & 93.27\% \\*
+Recall & 83.25\% & 71.29\% & 65.46\% \\*
 Total cost & 818 & 668 & 660 \\
 \end{longtable}
 
@@ -452,6 +487,8 @@ Total cost & 818 & 668 & 660 \\
 \caption{Total misclassification cost and its decomposition into false positive
 and false negative costs across decision thresholds.}
 \end{figure}
+
+
 
 The empirical threshold is higher than the theoretical threshold, indicating that the two thresholds do not agree numerically. However, the difference in total misclassification cost is relatively small: the theoretical threshold achieved a cost of 668, while the empirical threshold achieved 660.
 
