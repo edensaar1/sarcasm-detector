@@ -2,7 +2,7 @@
 title: "Stage 2: Does word order help, and which model uses it better"
 ---
 
-## Self-Learning and Self-Check
+## Self-Check Questions
 ### Question 1:
 How many features could bigrams add for a vocabulary of 20,000 words? What risk does this create? 
 **Answer:**
@@ -25,3 +25,23 @@ the unigrams “area” and “man”, and the bigram “area man”.
 These features are not independent given the class, because whenever “area man” appears, both “area” and “man” must also appear.
 However, Naive Bayes assumes that all features are independent given the class, so it treats each of these features as a separate piece of evidence.
 
+### Question 4:
+Suppose "area", "man" and "area man" each have a log-ratio of +1 (each pushes toward 
+"sarcastic"). How much does Naive Bayes add to the log-odds when "area man" appears? Is 
+that reasonable if the three almost always appear together, and what does it do to the 
+predicted probabilities? How could logistic regression, which learns all weights together, 
+handle these three features differently? 
+
+**Answer:**
+When "area man" appears in a hadline Naive Bayes adds \(1+1+1=3\) to the log-odds.
+
+If the three fetures almost always appear together it means that they are highly dependent and provide similar information.
+But Naive Bayes assumes that the features are independent and counts their contributions separately.This gives too much weight to tha same information and can cause the model to overestimate probability that the headline is sarcast.
+
+Unlike Naive Bayes, Logistic Regression does not assume that the features are conditionally independent. It learns all weights together by minimizing the loss function. If the three features together cause the model to overestimate the probability of sarcasm, it can reduce their weights to improve its predictions. 
+
+
+
+
+
+ 
